@@ -1,0 +1,84 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: brew install mpv
+      - run: ./build_mac.sh
+      - name: Play a video in the built app
+        run: dist/VividPlayer.app/Contents/MacOS/VividPlayer --self-test tests/clip.mp4 self-test-macos.png
+      - name: Check signature and minimum macOS version
+        run: |
+          codesign --verify --deep --strict dist/VividPlayer.app
+          newest=$(find dist/VividPlayer.app -type f \( -name "*.dylib" -o -name "*.so" -o -perm +111 \) \
+            -exec otool -l {} \; | awk '$1 == "minos" {print $2}' | sort -V | tail -1)
+          echo "Newest macOS needed by any file: $newest"
+          [ "${newest%%.*}" -le 15 ]
+      - name: Package
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw dist/VividPlayer.app/Contents/Info.plist)
+          mkdir dmg
+          ditto dist/VividPlayer.app dmg/VividPlayer.app
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname VividPlayer -srcfolder dmg -format UDZO "VividPlayer-$version-macos-arm64.dmg"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: macos
+          path: |
+            *.dmg
+            self-test-macos.png
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Get libmpv
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo shinchiro/mpv-winbuild-cmake --pattern 'mpv-dev-x86_64-2*.7z'
+          sha256sum mpv-dev-*.7z
+          7z e mpv-dev-*.7z libmpv-2.dll
+      - run: .\build_windows.bat
+        shell: cmd
+      - name: Play a video in the built app
+        shell: pwsh
+        env:
+          QT_OPENGL: software  # the build machine has no graphics card
+        run: |
+          $p = Start-Process dist\VividPlayer\VividPlayer.exe -ArgumentList '--self-test','tests\clip.mp4','self-test-windows.png' -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Timed out' }
+          if ($p.ExitCode -ne 0) { throw "Exit code $($p.ExitCode)" }
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = [regex]::Match((Get-Content -Raw vividplayer.py), '__version__ = "(.+?)"').Groups[1].Value
+          Compress-Archive dist\VividPlayer "VividPlayer-$version-windows-x64.zip"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows
+          path: |
+            *.zip
+            self-test-windows.png
