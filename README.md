@@ -71,7 +71,7 @@ brew install mpv
 ./run.sh video.mkv    # or run from source, after building once
 ```
 
-**Windows:** put `libmpv-2.dll` from an [mpv-dev x86_64 build](https://github.com/shinchiro/mpv-winbuild-cmake/releases) in this folder, then run `build_windows.bat`.
+**Windows:** put `libmpv-2.dll` from an [mpv-dev x86_64 build](https://github.com/shinchiro/mpv-winbuild-cmake/releases) and `vulkan-1.dll` (from `C:\Windows\System32` or the [Vulkan Runtime](https://vulkan.lunarg.com/sdk/home#windows)) in this folder, then run `build_windows.bat`.
 
 ## Licence
 

@@ -3,6 +3,6 @@ __pycache__/
 build/
 dist/
 assets/VividPlayer.iconset/
-libmpv-2.dll
+*.dll
 *.7z
 .DS_Store

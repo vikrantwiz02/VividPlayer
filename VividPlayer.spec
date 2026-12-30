@@ -8,11 +8,11 @@ version = re.search(r'__version__ = "(.+?)"', open("vividplayer.py", encoding="u
 mac = sys.platform == "darwin"
 if mac:
     brew = subprocess.check_output(["brew", "--prefix"], text=True).strip()
-    libmpv = f"{brew}/lib/libmpv.2.dylib"
+    libs = [f"{brew}/lib/libmpv.2.dylib"]
 else:
-    libmpv = "libmpv-2.dll"
+    libs = ["libmpv-2.dll", "vulkan-1.dll"]  # libmpv cannot load without vulkan-1.dll
 
-a = Analysis(["vividplayer.py"], binaries=[(libmpv, ".")],
+a = Analysis(["vividplayer.py"], binaries=[(lib, ".") for lib in libs],
              datas=[("LICENSE", "."), ("THIRD_PARTY.md", ".")])
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="VividPlayer", console=False, upx=False,
